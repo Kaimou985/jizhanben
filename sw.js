@@ -1,14 +1,14 @@
-const CACHE_NAME = "local-ledger-v18";
+const CACHE_NAME = "local-ledger-v20";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=18",
-  "./app.js?v=18",
-  "./manifest.json?v=18",
-  "./favicon-32.png?v=17",
-  "./apple-touch-icon.png?v=17",
-  "./icon-192.png?v=17",
-  "./icon-512.png?v=17",
+  "./styles.css?v=20",
+  "./app.js?v=20",
+  "./manifest.json?v=20",
+  "./favicon-32.png?v=19",
+  "./apple-touch-icon.png?v=19",
+  "./icon-192.png?v=19",
+  "./icon-512.png?v=19",
 ];
 
 self.addEventListener("install", (event) => {

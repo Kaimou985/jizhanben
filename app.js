@@ -4,8 +4,9 @@
   var DAILY_TOTAL_KEY = "ledger.dailyTotals.v1";
   var MONTHLY_TOTAL_KEY = "ledger.monthlyTotals.v1";
   var SAVINGS_KEY = "ledger.savings.v1";
-  var incomeChartColors = ["#bc3e4b", "#df7984", "#942e40", "#edabb2", "#cd555f", "#b86172"];
-  var expenseChartColors = ["#23734d", "#62a483", "#1d593c", "#9bc6ad", "#3e8c63", "#7fb993"];
+  var incomeChartColors = ["#a64655", "#ca7984", "#843346", "#dfadb4", "#b0626f", "#ce9099"];
+  var expenseChartColors = ["#28654d", "#719b85", "#194936", "#a6c2b3", "#4e8069", "#8bac9a"];
+  var deleteIcon = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6" /><path d="M14 11v6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>';
 
   var defaultCategories = {
     income: ["工资", "奖金", "副业", "投资", "退款", "其他收入"],
@@ -33,6 +34,8 @@
   var els = {};
   var pickerControls = [];
   var activeOverviewPicker = null;
+  var activeView = "overview";
+  var viewScroll = Object.create(null);
 
   try {
     currency = new Intl.NumberFormat("zh-CN", {
@@ -58,6 +61,7 @@
     cacheElements();
     loadState();
     wireEvents();
+    setupKeyboardViewport();
     setEntryType("expense");
     els.dateInput.value = state.selectedDay;
     els.dayPicker.value = state.selectedDay;
@@ -78,6 +82,8 @@
 
   function cacheElements() {
     var ids = [
+      "appShell",
+      "appMain",
       "quickAddBtn",
       "todayText",
       "overviewStatPickerButton",
@@ -88,7 +94,6 @@
       "yearBalance",
       "yearIncome",
       "yearExpense",
-      "comparePieHint",
       "overviewPieDay",
       "overviewPieMonth",
       "overviewPieYear",
@@ -199,6 +204,16 @@
       });
     });
 
+    forEachNode(document.querySelectorAll("[data-chart-period]"), function (button) {
+      button.addEventListener("click", function () {
+        forEachNode(document.querySelectorAll("[data-chart-period]"), function (option) {
+          var selected = option === button;
+          setPressed(option, selected);
+          document.getElementById(option.getAttribute("aria-controls")).hidden = !selected;
+        });
+      });
+    });
+
     forEachNode(document.querySelectorAll("[data-overview-picker-target]"), function (button) {
       button.addEventListener("click", function () {
         openOverviewPicker(button);
@@ -212,14 +227,17 @@
     els.overviewPickerYear.addEventListener("change", syncOverviewPickerDays);
     els.overviewPickerMonth.addEventListener("change", syncOverviewPickerDays);
     document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && activeOverviewPicker) closeOverviewPicker();
+      if (!activeOverviewPicker) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeOverviewPicker();
+      }
+      if (event.key === "Tab") keepPickerFocus(event);
     });
 
     els.quickAddBtn.addEventListener("click", function () {
-      setView("add");
-      window.setTimeout(function () {
-        els.amountInput.focus();
-      }, 0);
+      setView("add", true);
+      els.amountInput.focus({ preventScroll: true });
     });
 
     els.entryForm.addEventListener("submit", saveEntry);
@@ -335,7 +353,7 @@
         state.selectedDay = dayButton.getAttribute("data-open-day");
         els.dayPicker.value = state.selectedDay;
         syncPickerByTarget("dayPicker");
-        setView("day");
+        setView("day", true);
         renderDay();
         return;
       }
@@ -515,20 +533,42 @@
     els.overviewPickerRow.setAttribute("data-kind", kind);
     els.overviewPickerModal.hidden = false;
     button.setAttribute("aria-expanded", "true");
-    document.body.classList.add("modal-open");
-    window.setTimeout(function () {
-      els.overviewPickerYear.focus();
-    }, 0);
+    els.appShell.classList.add("modal-open");
+    setBackgroundInert(true);
+    els.overviewPickerClose.focus({ preventScroll: true });
   }
 
   function closeOverviewPicker() {
-    if (activeOverviewPicker && activeOverviewPicker.trigger) {
-      activeOverviewPicker.trigger.setAttribute("aria-expanded", "false");
-      activeOverviewPicker.trigger.focus();
-    }
+    if (!activeOverviewPicker) return;
+    var trigger = activeOverviewPicker.trigger;
     activeOverviewPicker = null;
     els.overviewPickerModal.hidden = true;
-    document.body.classList.remove("modal-open");
+    els.appShell.classList.remove("modal-open");
+    setBackgroundInert(false);
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.focus({ preventScroll: true });
+  }
+
+  function setBackgroundInert(inert) {
+    forEachNode(els.appShell.children, function (element) {
+      if (element !== els.overviewPickerModal) element.inert = inert;
+    });
+  }
+
+  function keepPickerFocus(event) {
+    var focusable = Array.prototype.filter.call(
+      els.overviewPickerModal.querySelectorAll("section button, section select"),
+      function (element) { return element.offsetHeight > 0 && !element.disabled; }
+    );
+    var first = focusable[0];
+    var last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus({ preventScroll: true });
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus({ preventScroll: true });
+    }
   }
 
   function confirmOverviewPicker() {
@@ -689,22 +729,97 @@
     localStorage.setItem(SAVINGS_KEY, JSON.stringify(state.savings));
   }
 
-  function setView(target) {
+  function setupKeyboardViewport() {
+    var viewport = window.visualViewport;
+    if (!viewport) return;
+
+    var frame = 0;
+    var baseline = 0;
+    var layoutWidth = document.documentElement.clientWidth;
+    var keyboardOpen = false;
+
+    function update() {
+      frame = 0;
+      var width = document.documentElement.clientWidth;
+      var field = document.activeElement;
+      var isEditing = els.appMain.contains(field) && field.matches(
+        "textarea:not([readonly]), input:is([type=text], [type=number]):not([readonly])"
+      );
+      if (width !== layoutWidth) {
+        baseline = 0;
+        keyboardOpen = false;
+        layoutWidth = width;
+      }
+
+      if (Math.abs(viewport.scale - 1) < 0.02) {
+        // A toolbar resize is smaller than the keyboard and can happen without field focus.
+        if (!keyboardOpen) baseline = Math.max(baseline, viewport.height);
+        keyboardOpen = (isEditing || keyboardOpen) && baseline - viewport.height > 120;
+      } else {
+        keyboardOpen = false;
+      }
+
+      els.appShell.classList.toggle("keyboard-open", keyboardOpen);
+      if (keyboardOpen) {
+        els.appShell.style.setProperty("--keyboard-height", Math.floor(viewport.height) + "px");
+        els.appShell.style.setProperty("--keyboard-top", Math.max(0, viewport.pageTop) + "px");
+        if (isEditing) revealInApp(field);
+      } else {
+        els.appShell.style.removeProperty("--keyboard-height");
+        els.appShell.style.removeProperty("--keyboard-top");
+        if (!isEditing && Math.abs(viewport.scale - 1) < 0.02) baseline = viewport.height;
+      }
+    }
+
+    function scheduleUpdate() {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    }
+
+    update();
+    viewport.addEventListener("resize", scheduleUpdate);
+    viewport.addEventListener("scroll", scheduleUpdate);
+    els.appMain.addEventListener("focusin", scheduleUpdate);
+    els.appMain.addEventListener("focusout", scheduleUpdate);
+  }
+
+  function revealInApp(element) {
+    var viewport = els.appMain.getBoundingClientRect();
+    var target = element.getBoundingClientRect();
+    var inset = 12;
+    if (target.top < viewport.top + inset) {
+      els.appMain.scrollTop += target.top - viewport.top - inset;
+    } else if (target.bottom > viewport.bottom - inset) {
+      els.appMain.scrollTop += target.bottom - viewport.bottom + inset;
+    }
+  }
+
+  function setView(target, resetScroll) {
+    if (target === activeView && !resetScroll) return;
+    viewScroll[activeView] = els.appMain.scrollTop;
+    activeView = target;
     forEachNode(document.querySelectorAll(".view"), function (view) {
       toggleClass(view, "is-active", view.getAttribute("data-view") === target);
     });
 
     forEachNode(document.querySelectorAll("[data-target]"), function (button) {
-      toggleClass(button, "is-active", button.getAttribute("data-target") === target);
+      var selected = button.getAttribute("data-target") === target;
+      toggleClass(button, "is-active", selected);
+      if (selected) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
     });
 
-    window.scrollTo(0, 0);
+    els.appMain.scrollTop = resetScroll ? 0 : (viewScroll[target] || 0);
+  }
+
+  function setPressed(button, pressed) {
+    toggleClass(button, "is-active", pressed);
+    button.setAttribute("aria-pressed", String(pressed));
   }
 
   function setEntryType(type) {
     state.entryType = type === "income" ? "income" : "expense";
     forEachNode(document.querySelectorAll("[data-entry-type]"), function (button) {
-      toggleClass(button, "is-active", button.getAttribute("data-entry-type") === state.entryType);
+      setPressed(button, button.getAttribute("data-entry-type") === state.entryType);
     });
     renderCategoryOptions();
   }
@@ -991,8 +1106,8 @@
     els.monthShareText.value = report;
     els.monthShareStatus.textContent = "";
     els.monthShareFallback.hidden = false;
-    els.monthShareFallback.scrollIntoView({ block: "nearest" });
-    els.copyMonthBtn.focus();
+    els.copyMonthBtn.focus({ preventScroll: true });
+    revealInApp(els.copyMonthBtn);
   }
 
   function copyMonthReport() {
@@ -1199,7 +1314,7 @@
     var balanceLabel;
 
     forEachNode(document.querySelectorAll("[data-stat-period]"), function (button) {
-      toggleClass(button, "is-active", button.getAttribute("data-stat-period") === period);
+      setPressed(button, button.getAttribute("data-stat-period") === period);
     });
 
     if (period === "year") {
@@ -1234,7 +1349,6 @@
     var month = normalizeMonthValue(els.overviewPieMonth.value) || toMonthInputValue(new Date());
     var year = normalizeYearValue(els.overviewPieYear.value) || String(new Date().getFullYear());
 
-    els.comparePieHint.textContent = "日 / 月 / 年";
     els.todayPieHint.textContent = formatFullDisplayDate(day);
     els.monthPieHint.textContent = formatMonth(month);
     els.yearPieHint.textContent = formatYearSelection(year);
@@ -1311,7 +1425,7 @@
           "</div>" +
           '<div class="entry-actions">' +
             '<div class="entry-amount savings-amount">' + formatMoney(record.amount) + "</div>" +
-            '<button class="delete-button" type="button" data-delete-savings-id="' + escapeHtml(record.id) + '" aria-label="删除存款记录">删</button>' +
+            '<button class="delete-button" type="button" data-delete-savings-id="' + escapeHtml(record.id) + '" aria-label="删除存款记录" title="删除存款记录">' + deleteIcon + '</button>' +
           "</div>" +
         "</article>";
     }
@@ -1359,7 +1473,7 @@
           "</div>" +
           '<div class="entry-actions">' +
             '<div class="entry-amount ' + type + '">' + signedAmount + "</div>" +
-            '<button class="delete-button" type="button" ' + deleteAttr + ' aria-label="删除记录">删</button>' +
+            '<button class="delete-button" type="button" ' + deleteAttr + ' aria-label="删除记录" title="删除记录">' + deleteIcon + '</button>' +
           "</div>" +
         "</article>";
     }

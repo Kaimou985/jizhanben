@@ -8,46 +8,67 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="本地账本">
     <title>本地账本</title>
-    <link rel="manifest" href="manifest.json?v=18">
-    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=17">
-    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=17">
-    <link rel="stylesheet" href="styles.css?v=18">
+    <link rel="manifest" href="manifest.json?v=20">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=19">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=19">
+    <link rel="stylesheet" href="styles.css?v=20">
   </head>
   <body>
-    <div class="app-shell">
+    <div class="app-shell" id="appShell">
       <header class="topbar">
-        <div>
-          <p class="eyebrow">本地账本</p>
-          <h1>记账</h1>
+        <div class="brand-lockup">
+          <img class="brand-icon" src="apple-touch-icon.png?v=19" width="34" height="34" alt="">
+          <h1>本地账本</h1>
         </div>
-        <button class="round-action" id="quickAddBtn" type="button" aria-label="记一笔" title="记一笔">+</button>
+        <div class="topbar-actions">
+          <button class="settings-action" type="button" data-target="settings" aria-label="设置" title="设置"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 17H5" /><path d="M19 7h-9" /><circle cx="17" cy="17" r="3" /><circle cx="7" cy="7" r="3" /></svg></button>
+          <button class="round-action" id="quickAddBtn" type="button"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg><span>记一笔</span></button>
+        </div>
       </header>
 
-      <main class="app-main">
+      <!-- Navigation icons are from Lucide. See lucide-license.txt. -->
+      <nav class="bottom-nav" aria-label="主导航">
+        <button class="nav-item is-active" type="button" data-target="overview" aria-current="page">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></svg>
+          <span>总览</span>
+        </button>
+        <button class="nav-item" type="button" data-target="add">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
+          <span>记账</span>
+        </button>
+        <button class="nav-item" type="button" data-target="day">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /><path d="M8 14h.01" /><path d="M12 14h.01" /><path d="M16 14h.01" /><path d="M8 18h.01" /><path d="M12 18h.01" /><path d="M16 18h.01" /></svg>
+          <span>日账</span>
+        </button>
+        <button class="nav-item" type="button" data-target="month">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M16 2v4" /><path d="M3 10h18" /><path d="M8 2v4" /><path d="M17 14h-6" /><path d="M13 18H7" /><path d="M7 14h.01" /><path d="M17 18h.01" /></svg>
+          <span>月账</span>
+        </button>
+        <button class="nav-item" type="button" data-target="savings">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></svg>
+          <span>存款</span>
+        </button>
+      </nav>
+
+      <main class="app-main" id="appMain">
         <section class="view is-active" id="view-overview" data-view="overview" aria-labelledby="overviewTitle">
-          <div class="section-head">
-            <div>
-              <h2 id="overviewTitle">总览</h2>
-              <p id="todayText" class="muted">--</p>
-            </div>
+          <div class="section-head overview-heading">
+            <h2 id="overviewTitle">总览</h2>
+            <p id="todayText" class="muted">--</p>
           </div>
 
-          <section class="panel overview-stat-panel">
-            <div class="panel-title">
-              <h3>统计数据</h3>
+          <section class="summary-panel overview-stat-panel" aria-label="收支总览">
+            <div class="overview-controls">
+              <div class="segmented three-way" role="group" aria-label="统计范围">
+                <button class="segment is-active" data-stat-period="day" type="button" aria-pressed="true">日</button>
+                <button class="segment" data-stat-period="month" type="button" aria-pressed="false">月</button>
+                <button class="segment" data-stat-period="year" type="button" aria-pressed="false">年</button>
+              </div>
               <button class="date-trigger" id="overviewStatPickerButton" type="button" aria-haspopup="dialog" aria-expanded="false" data-overview-picker-target="overviewStatDay" data-overview-picker-kind="date" data-overview-picker-title="选择统计日期">--</button>
             </div>
             <input id="overviewStatDay" type="hidden">
             <input id="overviewStatMonth" type="hidden">
             <input id="overviewStatYear" type="hidden">
-            <div class="segmented three-way" role="tablist" aria-label="统计范围">
-              <button class="segment is-active" data-stat-period="day" type="button">日</button>
-              <button class="segment" data-stat-period="month" type="button">月</button>
-              <button class="segment" data-stat-period="year" type="button">年</button>
-            </div>
-          </section>
-
-          <div class="summary-panel year-panel">
             <div>
               <span class="summary-label" id="overviewBalanceLabel">当日结余</span>
               <strong id="yearBalance">¥0.00</strong>
@@ -62,15 +83,20 @@
                 <b id="yearExpense">¥0.00</b>
               </div>
             </div>
-          </div>
+          </section>
 
-          <section class="panel">
-            <div class="panel-title">
-              <h3>收支分类对比</h3>
-              <span class="muted" id="comparePieHint">当日 / 本月 / 当年</span>
+          <div class="overview-detail">
+          <section class="panel chart-section">
+            <div class="panel-title chart-section-head">
+              <h3>收支分类</h3>
+              <div class="segmented three-way chart-periods" role="group" aria-label="图表范围">
+                <button class="segment is-active" type="button" data-chart-period="day" aria-pressed="true" aria-controls="chart-day">日</button>
+                <button class="segment" type="button" data-chart-period="month" aria-pressed="false" aria-controls="chart-month">月</button>
+                <button class="segment" type="button" data-chart-period="year" aria-pressed="false" aria-controls="chart-year">年</button>
+              </div>
             </div>
             <div class="period-compare-list">
-              <article class="period-compare-card">
+              <article class="period-compare-card" id="chart-day">
                 <div class="period-compare-head">
                   <h4>日图</h4>
                   <button class="date-trigger compact" id="todayPieHint" type="button" aria-haspopup="dialog" aria-expanded="false" data-overview-picker-target="overviewPieDay" data-overview-picker-kind="date" data-overview-picker-title="选择日图日期">--</button>
@@ -78,7 +104,7 @@
                 <input id="overviewPieDay" type="hidden">
                 <div id="todayComparePie" class="pie-compare-box"></div>
               </article>
-              <article class="period-compare-card">
+              <article class="period-compare-card" id="chart-month" hidden>
                 <div class="period-compare-head">
                   <h4>月图</h4>
                   <button class="date-trigger compact" id="monthPieHint" type="button" aria-haspopup="dialog" aria-expanded="false" data-overview-picker-target="overviewPieMonth" data-overview-picker-kind="month" data-overview-picker-title="选择月图月份">--</button>
@@ -86,7 +112,7 @@
                 <input id="overviewPieMonth" type="hidden">
                 <div id="monthComparePie" class="pie-compare-box"></div>
               </article>
-              <article class="period-compare-card">
+              <article class="period-compare-card" id="chart-year" hidden>
                 <div class="period-compare-head">
                   <h4>年图</h4>
                   <button class="date-trigger compact" id="yearPieHint" type="button" aria-haspopup="dialog" aria-expanded="false" data-overview-picker-target="overviewPieYear" data-overview-picker-kind="year" data-overview-picker-title="选择年图年份">--</button>
@@ -99,18 +125,18 @@
 
           <section class="panel">
             <div class="panel-title">
-              <h3>所选年份月度对比</h3>
-              <span id="yearMonthHint" class="muted">--</span>
-            </div>
-            <div class="month-bars" id="yearMonthBars"></div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-title">
               <h3>最近记录</h3>
               <span class="muted" id="entryCount">0 笔</span>
             </div>
             <div class="entry-list" id="recentEntries"></div>
+          </section>
+          </div>
+          <section class="panel">
+            <div class="panel-title">
+              <h3>全年月度对比</h3>
+              <span id="yearMonthHint" class="muted">--</span>
+            </div>
+            <div class="month-bars" id="yearMonthBars"></div>
           </section>
         </section>
 
@@ -118,14 +144,13 @@
           <div class="section-head">
             <div>
               <h2 id="addTitle">记一笔</h2>
-              <p class="muted">收入、支出都会自动进入日账、月账和年度统计</p>
             </div>
           </div>
 
           <form class="entry-form panel" id="entryForm" autocomplete="off">
-            <div class="segmented" role="tablist" aria-label="记录类型">
-              <button class="segment is-active" data-entry-type="expense" type="button">支出</button>
-              <button class="segment" data-entry-type="income" type="button">收入</button>
+            <div class="segmented" role="group" aria-label="记录类型">
+              <button class="segment is-active" data-entry-type="expense" type="button" aria-pressed="true">支出</button>
+              <button class="segment" data-entry-type="income" type="button" aria-pressed="false">收入</button>
             </div>
 
             <label class="field">
@@ -160,7 +185,6 @@
           <section class="panel">
             <div class="panel-title">
               <h3>添加总账</h3>
-              <span class="muted">直接录入每日或每月汇总</span>
             </div>
             <div class="total-ledger-grid">
               <form class="total-form" id="dailyTotalForm" autocomplete="off">
@@ -233,7 +257,6 @@
           <div class="section-head stacked">
             <div>
               <h2 id="dayTitle">日账</h2>
-              <p class="muted">查看每天的收入、支出和分类明细</p>
             </div>
             <label class="compact-field">
               <span>日期</span>
@@ -291,7 +314,6 @@
           <div class="section-head stacked">
             <div>
               <h2 id="monthTitle">月账</h2>
-              <p class="muted">按月份统计每天和每类收支</p>
             </div>
             <label class="compact-field">
               <span>月份</span>
@@ -418,14 +440,12 @@
           <div class="section-head">
             <div>
               <h2 id="settingsTitle">设置</h2>
-              <p class="muted">分类、备份和数据管理</p>
             </div>
           </div>
 
           <section class="panel">
             <div class="panel-title">
               <h3>分类管理</h3>
-              <span class="muted">用于新增记录时选择</span>
             </div>
             <div class="category-manager">
               <div>
@@ -472,34 +492,8 @@
         </section>
       </main>
 
-      <nav class="bottom-nav" aria-label="主导航">
-        <button class="nav-item is-active" type="button" data-target="overview">
-          <span>总览</span>
-        </button>
-        <button class="nav-item" type="button" data-target="add">
-          <span>记账</span>
-        </button>
-        <button class="nav-item" type="button" data-target="day">
-          <span>日账</span>
-        </button>
-        <button class="nav-item" type="button" data-target="month">
-          <span>月账</span>
-        </button>
-        <button class="nav-item" type="button" data-target="savings">
-          <span>存款</span>
-        </button>
-        <button class="nav-item" type="button" data-target="settings">
-          <span>设置</span>
-        </button>
-      </nav>
-    </div>
-
-    <template id="emptyTemplate">
-      <div class="empty-state">暂无记录</div>
-    </template>
-
-    <div class="picker-modal" id="overviewPickerModal" hidden>
-      <button class="picker-modal-backdrop" id="overviewPickerBackdrop" type="button" aria-label="关闭日期选择"></button>
+      <div class="picker-modal" id="overviewPickerModal" hidden>
+      <button class="picker-modal-backdrop" id="overviewPickerBackdrop" type="button" tabindex="-1" aria-hidden="true"></button>
       <section class="picker-modal-sheet" role="dialog" aria-modal="true" aria-labelledby="overviewPickerTitle">
         <div class="picker-modal-head">
           <h3 id="overviewPickerTitle">选择日期</h3>
@@ -515,8 +509,13 @@
           <button class="primary-button" id="overviewPickerConfirm" type="button">确定</button>
         </div>
       </section>
+      </div>
     </div>
 
-    <script src="app.js?v=18"></script>
+    <template id="emptyTemplate">
+      <div class="empty-state">暂无记录</div>
+    </template>
+
+    <script src="app.js?v=20"></script>
   </body>
 </html>
