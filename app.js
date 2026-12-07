@@ -186,7 +186,9 @@
       "addExpenseCategory",
       "exportJsonBtn",
       "exportCsvBtn",
+      "importJsonBtn",
       "importJsonInput",
+      "importJsonStatus",
       "clearDataBtn"
     ];
 
@@ -361,6 +363,9 @@
     els.copyMonthBtn.addEventListener("click", copyMonthReport);
     els.exportJsonBtn.addEventListener("click", exportJson);
     els.exportCsvBtn.addEventListener("click", exportCsv);
+    els.importJsonBtn.addEventListener("click", function () {
+      els.importJsonInput.click();
+    });
     els.importJsonInput.addEventListener("change", importJson);
     els.clearDataBtn.addEventListener("click", clearData);
 
@@ -1286,44 +1291,123 @@
   }
 
   function importJson(event) {
-    var file = event.target.files[0];
-    if (!file) return;
+    var input = event.target;
+    var file = input.files[0];
+    if (!file || els.importJsonBtn.disabled) return;
 
+    input.value = "";
+    els.importJsonBtn.disabled = true;
+    setImportStatus("正在读取备份…");
     var reader = new FileReader();
+    reader.onerror = reader.onabort = function () {
+      finishImport("无法读取文件，请重新选择 JSON 备份。", true);
+    };
     reader.onload = function () {
-      var data = parseJson(String(reader.result), null);
-      if (!data || !Array.isArray(data.entries)) {
-        alert("导入失败：不是有效的账本 JSON。");
-        event.target.value = "";
+      var data = parseJson(String(reader.result).replace(/^\uFEFF/, ""), null);
+      if (!data || !Array.isArray(data.entries) || (data.app != null && data.app !== "local-ledger")) {
+        finishImport("这不是账本备份，请选择通过「导出 JSON」生成的文件。", true);
         return;
       }
 
-      var importedEntries = [];
-      for (var i = 0; i < data.entries.length; i += 1) {
-        var entry = normalizeEntry(data.entries[i]);
-        if (entry) importedEntries.push(entry);
+      var count = { added: 0, duplicate: 0, invalid: 0 };
+      var groups = [
+        { field: "entries", key: STORE_KEY, normalize: normalizeEntry },
+        { field: "dailyTotals", key: DAILY_TOTAL_KEY, normalize: function (row) { return normalizeTotal(row, "daily"); } },
+        { field: "monthlyTotals", key: MONTHLY_TOTAL_KEY, normalize: function (row) { return normalizeTotal(row, "monthly"); } },
+        { field: "savings", key: SAVINGS_KEY, normalize: normalizeSavings }
+      ];
+      var updates = [];
+      var categories = cloneData(state.categories);
+      ["income", "expense"].forEach(function (kind) {
+        var labels = data.categories && data.categories[kind];
+        if (!Array.isArray(labels)) return;
+        mergeCategoryList(categories, {
+          [kind]: labels.filter(function (label) { return typeof label === "string"; })
+        }, kind);
+      });
+      for (var i = 0; i < groups.length; i += 1) {
+        var group = groups[i];
+        var rows = data[group.field];
+        if (rows == null) continue;
+        if (!Array.isArray(rows)) {
+          finishImport("备份格式不正确，请重新选择原始 JSON 文件。", true);
+          return;
+        }
+        var merged = mergeBackupRows(state[group.field], rows, group.normalize, count);
+        updates.push({ field: group.field, key: group.key, value: merged });
+        if (group.field === "entries") {
+          merged.forEach(function (entry) {
+            var list = categories[entry.type];
+            if (arrayIndexOf(list, entry.category) === -1) list.push(entry.category);
+          });
+        }
       }
+      updates.push({ field: "categories", key: CATEGORY_KEY, value: categories });
 
-      var importedCategories = mergeCategories(data.categories);
-      var importedDailyTotals = normalizeTotals(data.dailyTotals || [], "daily");
-      var importedMonthlyTotals = normalizeTotals(data.monthlyTotals || [], "monthly");
-      var importedSavings = normalizeSavingsList(data.savings || []);
-      var shouldReplace = confirm("选择“确定”覆盖当前数据；选择“取消”则追加导入记录。");
-
-      state.categories = importedCategories;
-      state.entries = shouldReplace ? importedEntries : mergeEntries(state.entries, importedEntries);
-      state.dailyTotals = shouldReplace ? importedDailyTotals : mergeTotals(state.dailyTotals, importedDailyTotals);
-      state.monthlyTotals = shouldReplace ? importedMonthlyTotals : mergeTotals(state.monthlyTotals, importedMonthlyTotals);
-      state.savings = shouldReplace ? importedSavings : mergeTotals(state.savings, importedSavings);
-      persistCategories();
-      persistEntries();
-      persistDailyTotals();
-      persistMonthlyTotals();
-      persistSavings();
-      event.target.value = "";
+      if (count.invalid && count.added + count.duplicate === 0) {
+        finishImport("备份中没有可识别的记录，请检查后重新选择文件。", true);
+        return;
+      }
+      var saveError = saveImportedBackup(updates);
+      if (saveError) {
+        finishImport(saveError, true);
+        return;
+      }
       renderAll();
+      var message = "导入完成，新增 " + count.added + " 条记录";
+      if (count.duplicate) message += "，跳过 " + count.duplicate + " 条重复记录";
+      if (count.invalid) message += "，跳过 " + count.invalid + " 条无效记录";
+      finishImport(message + "。");
     };
-    reader.readAsText(file, "utf-8");
+    try {
+      reader.readAsText(file, "utf-8");
+    } catch (error) {
+      finishImport("无法读取文件，请重新选择 JSON 备份。", true);
+    }
+  }
+
+  function finishImport(text, isError) {
+    els.importJsonBtn.disabled = false;
+    setImportStatus(text, isError);
+  }
+
+  function setImportStatus(text, isError) {
+    els.importJsonStatus.textContent = text;
+    if (isError) els.importJsonStatus.setAttribute("data-error", "");
+    else els.importJsonStatus.removeAttribute("data-error");
+  }
+
+  function saveImportedBackup(updates) {
+    var written = [];
+    try {
+      updates.forEach(function (update) {
+        var previous = localStorage.getItem(update.key);
+        var next = JSON.stringify(update.value);
+        if (next === previous) return;
+        localStorage.setItem(update.key, next);
+        written.push({ key: update.key, previous: previous });
+      });
+    } catch (error) {
+      // A failed write must not leave only part of the backup imported.
+      var rollbackFailed = false;
+      for (var i = written.length - 1; i >= 0; i -= 1) {
+        var item = written[i];
+        try {
+          if (item.previous === null) localStorage.removeItem(item.key);
+          else localStorage.setItem(item.key, item.previous);
+        } catch (rollbackError) {
+          rollbackFailed = true;
+        }
+      }
+      if (rollbackFailed) {
+        loadState();
+        renderAll();
+        return "备份未能完整保存，请保留原始文件，检查存储空间后重新导入。";
+      }
+      return "无法保存导入的数据，请检查浏览器存储空间后重试。";
+    }
+    updates.forEach(function (update) { state[update.field] = update.value; });
+    return "";
   }
 
   function renderAll() {
@@ -2141,48 +2225,45 @@
     };
   }
 
-  function mergeEntries(current, imported) {
-    var byId = {};
-    var result = [];
-
-    for (var i = 0; i < current.length; i += 1) {
-      byId[current[i].id] = result.length;
-      result.push(current[i]);
-    }
-
-    for (var j = 0; j < imported.length; j += 1) {
-      var entry = imported[j];
-      if (typeof byId[entry.id] === "number") {
-        result[byId[entry.id]] = entry;
+  function mergeBackupRows(current, incoming, normalize, count) {
+    var result = current.slice();
+    var ids = new Set(current.map(function (row) { return row.id; }));
+    var legacyCounts = new Map();
+    incoming.forEach(function (row) {
+      var record = normalizeBackupRow(row, normalize, legacyCounts);
+      if (!record) {
+        count.invalid += 1;
+      } else if (ids.has(record.id)) {
+        count.duplicate += 1;
       } else {
-        byId[entry.id] = result.length;
-        result.push(entry);
+        ids.add(record.id);
+        result.push(record);
+        count.added += 1;
       }
-    }
-
+    });
     return result;
   }
 
-  function mergeTotals(current, imported) {
-    var byId = {};
-    var result = [];
-
-    for (var i = 0; i < current.length; i += 1) {
-      byId[current[i].id] = result.length;
-      result.push(current[i]);
-    }
-
-    for (var j = 0; j < imported.length; j += 1) {
-      var total = imported[j];
-      if (typeof byId[total.id] === "number") {
-        result[byId[total.id]] = total;
-      } else {
-        byId[total.id] = result.length;
-        result.push(total);
+  function normalizeBackupRow(row, normalize, legacyCounts) {
+    if (!row || typeof row !== "object") return null;
+    try {
+      var record = normalize(row);
+      if (!record || (record.amount != null && !isFinite(record.amount)) ||
+          (record.income != null && (!isFinite(record.income) || !isFinite(record.expense)))) return null;
+      if (!row.id) {
+        var fields = Object.keys(record).filter(function (key) {
+          return key !== "id" && key !== "createdAt";
+        });
+        // Some older files have no record IDs. A stable ID makes them safe to reimport.
+        var signature = JSON.stringify(fields.map(function (key) { return record[key]; }));
+        var occurrence = (legacyCounts.get(signature) || 0) + 1;
+        legacyCounts.set(signature, occurrence);
+        record.id = "legacy:" + occurrence + ":" + signature;
       }
+      return record;
+    } catch (error) {
+      return null;
     }
-
-    return result;
   }
 
   function mergeCategories(source) {

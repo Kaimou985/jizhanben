@@ -14,10 +14,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="本地账本">
     <title>本地账本</title>
-    <link rel="manifest" href="manifest.json?v=22">
+    <link rel="manifest" href="manifest.json?v=23">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=19">
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=19">
-    <link rel="stylesheet" href="styles.css?v=22">
+    <link rel="stylesheet" href="styles.css?v=23">
   </head>
   <body>
     <div class="app-shell" id="appShell">
@@ -453,6 +453,19 @@
             </div>
           </div>
 
+          <section class="panel" aria-labelledby="backupTitle">
+            <div class="panel-title">
+              <h3 id="backupTitle">数据备份</h3>
+            </div>
+            <div class="button-row backup-actions">
+              <button class="primary-button" id="importJsonBtn" type="button" aria-describedby="importJsonStatus">导入 JSON</button>
+              <button class="secondary-button" id="exportJsonBtn" type="button">导出 JSON</button>
+              <button class="secondary-button" id="exportCsvBtn" type="button">导出 CSV</button>
+            </div>
+            <input id="importJsonInput" type="file" accept=".json,application/json" hidden>
+            <p class="muted" id="importJsonStatus" role="status" aria-atomic="true"></p>
+          </section>
+
           <section class="panel">
             <fieldset class="theme-fieldset" id="themeOptions">
               <legend>界面配色</legend>
@@ -555,21 +568,6 @@
             </div>
           </section>
 
-          <section class="panel">
-            <div class="panel-title">
-              <h3>数据备份</h3>
-              <span class="muted">本地保存，建议定期导出</span>
-            </div>
-            <div class="button-row">
-              <button class="secondary-button" id="exportJsonBtn" type="button">导出 JSON</button>
-              <button class="secondary-button" id="exportCsvBtn" type="button">导出 CSV</button>
-            </div>
-            <label class="file-import">
-              <span>导入 JSON 备份</span>
-              <input id="importJsonInput" type="file" accept="application/json,.json">
-            </label>
-          </section>
-
           <section class="panel danger-panel">
             <div class="panel-title">
               <h3>清空数据</h3>
@@ -604,6 +602,6 @@
       <div class="empty-state">暂无记录</div>
     </template>
 
-    <script src="app.js?v=22"></script>
+    <script src="app.js?v=23"></script>
   </body>
 </html>

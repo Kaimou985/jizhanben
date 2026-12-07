@@ -795,8 +795,7 @@ button:active:not(:disabled) {
 }
 
 .field,
-.compact-field,
-.file-import {
+.compact-field {
   display: grid;
   gap: 7px;
   min-width: 0;
@@ -809,8 +808,7 @@ button:active:not(:disabled) {
 .field select,
 .compact-field input,
 .compact-field select,
-.inline-form input,
-.file-import input {
+.inline-form input {
   width: 100%;
   min-width: 0;
   max-width: 100%;
@@ -940,8 +938,18 @@ button:active:not(:disabled) {
   gap: 10px;
 }
 
-.file-import {
-  margin-top: 12px;
+.backup-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.backup-actions button {
+  min-height: 44px;
+  padding-inline: 4px;
+}
+
+#importJsonStatus[data-error] {
+  color: var(--danger);
 }
 
 .daily-item {
