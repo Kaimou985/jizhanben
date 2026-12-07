@@ -4,10 +4,15 @@
   var DAILY_TOTAL_KEY = "ledger.dailyTotals.v1";
   var MONTHLY_TOTAL_KEY = "ledger.monthlyTotals.v1";
   var SAVINGS_KEY = "ledger.savings.v1";
+  var incomeChartColors = ["#bc3e4b", "#df7984", "#942e40", "#edabb2", "#cd555f", "#b86172"];
+  var expenseChartColors = ["#23734d", "#62a483", "#1d593c", "#9bc6ad", "#3e8c63", "#7fb993"];
 
   var defaultCategories = {
     income: ["工资", "奖金", "副业", "投资", "退款", "其他收入"],
-    expense: ["餐饮", "交通", "购物", "居住", "医疗", "学习", "娱乐", "人情", "其他支出"]
+    expense: [
+      "餐饮", "交通", "购物", "居住", "医疗", "学习", "娱乐", "人情",
+      "恋爱", "烟", "理发", "生活用品", "水电费", "电话费", "旅游"
+    ]
   };
 
   var state = {
@@ -137,6 +142,11 @@
       "selectedMonthBalance",
       "selectedMonthIncome",
       "selectedMonthExpense",
+      "shareMonthBtn",
+      "monthShareFallback",
+      "monthShareText",
+      "copyMonthBtn",
+      "monthShareStatus",
       "dailySummaryHint",
       "dailySummaryList",
       "monthCategoryHint",
@@ -291,6 +301,8 @@
     els.addExpenseCategory.addEventListener("click", function () {
       addCategory("expense");
     });
+    els.shareMonthBtn.addEventListener("click", shareMonthReport);
+    els.copyMonthBtn.addEventListener("click", copyMonthReport);
     els.exportJsonBtn.addEventListener("click", exportJson);
     els.exportCsvBtn.addEventListener("click", exportCsv);
     els.importJsonInput.addEventListener("change", importJson);
@@ -960,6 +972,103 @@
     renderAll();
   }
 
+  function shareMonthReport() {
+    var month = state.selectedMonth;
+    var report = buildMonthReport(month);
+
+    if (typeof navigator.share === "function") {
+      navigator.share({ text: report }).catch(function (error) {
+        if (error.name !== "AbortError" && state.selectedMonth === month) {
+          showMonthShareFallback(report);
+        }
+      });
+      return;
+    }
+    showMonthShareFallback(report);
+  }
+
+  function showMonthShareFallback(report) {
+    els.monthShareText.value = report;
+    els.monthShareStatus.textContent = "";
+    els.monthShareFallback.hidden = false;
+    els.monthShareFallback.scrollIntoView({ block: "nearest" });
+    els.copyMonthBtn.focus();
+  }
+
+  function copyMonthReport() {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(els.monthShareText.value).then(function () {
+        els.monthShareStatus.textContent = "已复制，可以粘贴到备忘录。";
+      }, selectMonthReport);
+    } else {
+      selectMonthReport();
+    }
+  }
+
+  function selectMonthReport() {
+    els.monthShareText.focus();
+    els.monthShareText.select();
+    els.monthShareText.setSelectionRange(0, els.monthShareText.value.length);
+    els.monthShareStatus.textContent = "请复制已选中的月账，再粘贴到备忘录。";
+  }
+
+  function buildMonthReport(month) {
+    var items = getLedgerItemsForMonth(month);
+    var summary = summarize(items);
+    var lines = [
+      formatMonth(month) + " · 月账",
+      "",
+      "【本月总览】",
+      "总支出：" + formatMoney(summary.expense),
+      "总收入：" + formatMoney(summary.income),
+      "结余：" + formatMoney(summary.balance)
+    ];
+
+    appendMonthReportCategories(lines, "支出分类", getCategoryRows(items, "expense"));
+    appendMonthReportCategories(lines, "收入分类", getCategoryRows(items, "income"));
+
+    var byDate = groupLedgerItemsByDate(items.filter(function (item) {
+      return item.type === "expense";
+    }));
+    var dates = Object.keys(byDate).sort();
+    lines.push("", "【每日支出明细】");
+    if (!dates.length) lines.push("本月无按日支出记录");
+    for (var i = 0; i < dates.length; i += 1) {
+      var date = dates[i];
+      var expenses = byDate[date];
+      if (i > 0) lines.push("");
+      lines.push(formatDisplayDate(date) + " ｜ 合计 " + formatMoney(summarize(expenses).expense));
+      expenses.forEach(function (expense) {
+        lines.push(formatReportExpense(expense));
+      });
+    }
+
+    var monthlyExpenses = items.filter(function (item) {
+      return item.scope === "monthly" && item.type === "expense";
+    });
+    if (monthlyExpenses.length) {
+      lines.push("", "【每月总账支出（未分配到日期）】");
+      monthlyExpenses.forEach(function (expense) {
+        lines.push(formatReportExpense(expense));
+      });
+    }
+    return lines.join("\n");
+  }
+
+  function appendMonthReportCategories(lines, title, rows) {
+    lines.push("", "【" + title + "】");
+    if (!rows.length) lines.push("暂无记录");
+    rows.forEach(function (row) {
+      lines.push("• " + row.category.replace(/\s+/g, " ") + "：" + formatMoney(row.amount));
+    });
+  }
+
+  function formatReportExpense(expense) {
+    var category = expense.category.replace(/\s+/g, " ");
+    var note = expense.note ? " ｜ " + expense.note.replace(/\s+/g, " ") : "";
+    return "• " + category + "：" + formatMoney(expense.amount) + note;
+  }
+
   function exportJson() {
     var payload = {
       app: "local-ledger",
@@ -1162,6 +1271,7 @@
     var month = state.selectedMonth;
     var entries = getLedgerItemsForMonth(month);
     var summary = summarize(entries);
+    els.monthShareFallback.hidden = true;
 
     els.selectedMonthIncome.textContent = formatMoney(summary.income);
     els.selectedMonthExpense.textContent = formatMoney(summary.expense);
@@ -1256,15 +1366,19 @@
     container.innerHTML = html;
   }
 
-  function renderDailySummary(month, entries) {
-    var grouped = {};
+  function groupLedgerItemsByDate(entries) {
+    var grouped = Object.create(null);
     for (var i = 0; i < entries.length; i += 1) {
       var entry = entries[i];
       if (entry.scope === "monthly") continue;
       if (!grouped[entry.date]) grouped[entry.date] = [];
       grouped[entry.date].push(entry);
     }
+    return grouped;
+  }
 
+  function renderDailySummary(month, entries) {
+    var grouped = groupLedgerItemsByDate(entries);
     var rows = [];
     for (var date in grouped) {
       if (Object.prototype.hasOwnProperty.call(grouped, date)) {
@@ -1309,23 +1423,7 @@
   }
 
   function renderCategoryBreakdown(container, entries, kind) {
-    var totals = {};
-    for (var i = 0; i < entries.length; i += 1) {
-      var entry = entries[i];
-      if (entry.type === kind) {
-        totals[entry.category] = roundMoney((totals[entry.category] || 0) + entry.amount);
-      }
-    }
-
-    var rows = [];
-    for (var category in totals) {
-      if (Object.prototype.hasOwnProperty.call(totals, category)) {
-        rows.push({ category: category, amount: totals[category] });
-      }
-    }
-    rows.sort(function (a, b) {
-      return b.amount - a.amount;
-    });
+    var rows = getCategoryRows(entries, kind);
 
     if (!rows.length) {
       renderEmpty(container);
@@ -1365,15 +1463,13 @@
 
     var incomeTotal = sumCategoryRows(incomeRows);
     var expenseTotal = sumCategoryRows(expenseRows);
-    var incomeColors = ["#cf3e48", "#e06a73", "#a9323c", "#ef9aa1", "#7b2d4f", "#c78aa4"];
-    var expenseColors = ["#267a63", "#4f9a82", "#1b5f4d", "#86b9a8", "#7b2d4f", "#b6a0ae"];
 
     container.innerHTML =
       '<div class="pie-compare-content">' +
-        buildComparePieSvg(incomeRows, incomeTotal, expenseRows, expenseTotal, incomeColors, expenseColors) +
+        buildComparePieSvg(incomeRows, incomeTotal, expenseRows, expenseTotal, incomeChartColors, expenseChartColors) +
         '<div class="pie-legend-groups">' +
-          buildPieLegend("收入", incomeRows, incomeTotal, incomeColors) +
-          buildPieLegend("支出", expenseRows, expenseTotal, expenseColors) +
+          buildPieLegend("收入", incomeRows, incomeTotal, incomeChartColors) +
+          buildPieLegend("支出", expenseRows, expenseTotal, expenseChartColors) +
         "</div>" +
       "</div>";
   }
@@ -1390,9 +1486,7 @@
       total = roundMoney(total + rows[i].amount);
     }
 
-    var colors = kind === "income"
-      ? ["#cf3e48", "#e06a73", "#a9323c", "#ef9aa1", "#7b2d4f", "#c78aa4"]
-      : ["#267a63", "#4f9a82", "#1b5f4d", "#86b9a8", "#7b2d4f", "#b6a0ae"];
+    var colors = kind === "income" ? incomeChartColors : expenseChartColors;
 
     var svg = buildPieSvg(rows, total, colors, kind);
     var legend = "";
@@ -1473,7 +1567,7 @@
   }
 
   function getCategoryRows(entries, kind) {
-    var totals = {};
+    var totals = Object.create(null);
     for (var i = 0; i < entries.length; i += 1) {
       var entry = entries[i];
       if (entry.type === kind) {
