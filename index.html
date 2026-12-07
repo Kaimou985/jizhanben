@@ -1,17 +1,23 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-palette="rose">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#ffffff">
+    <script>
+      try {
+        var savedPalette = localStorage.getItem("ledger.theme.v1");
+        if (savedPalette) document.documentElement.dataset.palette = savedPalette;
+      } catch (error) {}
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="本地账本">
     <title>本地账本</title>
-    <link rel="manifest" href="manifest.json?v=20">
+    <link rel="manifest" href="manifest.json?v=22">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=19">
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=19">
-    <link rel="stylesheet" href="styles.css?v=20">
+    <link rel="stylesheet" href="styles.css?v=22">
   </head>
   <body>
     <div class="app-shell" id="appShell">
@@ -123,11 +129,15 @@
             </div>
           </section>
 
-          <section class="panel">
-            <div class="panel-title">
-              <h3>最近记录</h3>
-              <span class="muted" id="entryCount">0 笔</span>
+          <section class="panel" aria-labelledby="recentEntriesTitle">
+            <div class="panel-title chart-section-head">
+              <div>
+                <h3 id="recentEntriesTitle">月度记录</h3>
+                <p class="muted" id="entryCount" role="status">0 条记录</p>
+              </div>
+              <button class="date-trigger compact" id="overviewEntriesPicker" type="button" aria-haspopup="dialog" aria-expanded="false" data-overview-picker-target="overviewEntriesMonth" data-overview-picker-kind="month" data-overview-picker-title="选择记录月份">--</button>
             </div>
+            <input id="overviewEntriesMonth" type="hidden">
             <div class="entry-list" id="recentEntries"></div>
           </section>
           </div>
@@ -444,6 +454,84 @@
           </div>
 
           <section class="panel">
+            <fieldset class="theme-fieldset" id="themeOptions">
+              <legend>界面配色</legend>
+              <div class="theme-options">
+                <label class="theme-option">
+                  <input type="radio" name="ledger-theme" value="rose" checked>
+                  <span class="theme-option-body">
+                    <span>干玫瑰</span>
+                    <span class="theme-swatch" data-palette="rose" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  </span>
+                </label>
+                <label class="theme-option">
+                  <input type="radio" name="ledger-theme" value="graphite">
+                  <span class="theme-option-body">
+                    <span>石墨朱红</span>
+                    <span class="theme-swatch" data-palette="graphite" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  </span>
+                </label>
+                <label class="theme-option">
+                  <input type="radio" name="ledger-theme" value="lake">
+                  <span class="theme-option-body">
+                    <span>湖绿暖白</span>
+                    <span class="theme-swatch" data-palette="lake" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  </span>
+                </label>
+                <label class="theme-option">
+                  <input type="radio" name="ledger-theme" value="amber">
+                  <span class="theme-option-body">
+                    <span>墨蓝琥珀</span>
+                    <span class="theme-swatch" data-palette="amber" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  </span>
+                </label>
+                <label class="theme-option">
+                  <input type="radio" name="ledger-theme" value="night">
+                  <span class="theme-option-body">
+                    <span>深墨夜账</span>
+                    <span class="theme-swatch" data-palette="night" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  </span>
+                </label>
+                <label class="theme-option">
+                  <input type="radio" name="ledger-theme" value="porcelain">
+                  <span class="theme-option-body">
+                    <span>青瓷朱砂</span>
+                    <span class="theme-swatch" data-palette="porcelain" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  </span>
+                </label>
+                <label class="theme-option">
+                  <input type="radio" name="ledger-theme" value="moss">
+                  <span class="theme-option-body">
+                    <span>苔绿蜜杏</span>
+                    <span class="theme-swatch" data-palette="moss" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  </span>
+                </label>
+                <label class="theme-option">
+                  <input type="radio" name="ledger-theme" value="cobalt">
+                  <span class="theme-option-body">
+                    <span>钴蓝珊瑚</span>
+                    <span class="theme-swatch" data-palette="cobalt" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  </span>
+                </label>
+                <label class="theme-option">
+                  <input type="radio" name="ledger-theme" value="paper">
+                  <span class="theme-option-body">
+                    <span>纸白砖红</span>
+                    <span class="theme-swatch" data-palette="paper" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  </span>
+                </label>
+                <label class="theme-option">
+                  <input type="radio" name="ledger-theme" value="plum">
+                  <span class="theme-option-body">
+                    <span>烟紫青玉</span>
+                    <span class="theme-swatch" data-palette="plum" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+          </section>
+
+          <section class="panel">
             <div class="panel-title">
               <h3>分类管理</h3>
             </div>
@@ -516,6 +604,6 @@
       <div class="empty-state">暂无记录</div>
     </template>
 
-    <script src="app.js?v=20"></script>
+    <script src="app.js?v=22"></script>
   </body>
 </html>

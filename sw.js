@@ -1,10 +1,10 @@
-const CACHE_NAME = "local-ledger-v20";
+const CACHE_NAME = "local-ledger-v22";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=20",
-  "./app.js?v=20",
-  "./manifest.json?v=20",
+  "./styles.css?v=22",
+  "./app.js?v=22",
+  "./manifest.json?v=22",
   "./favicon-32.png?v=19",
   "./apple-touch-icon.png?v=19",
   "./icon-192.png?v=19",

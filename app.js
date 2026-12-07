@@ -4,8 +4,14 @@
   var DAILY_TOTAL_KEY = "ledger.dailyTotals.v1";
   var MONTHLY_TOTAL_KEY = "ledger.monthlyTotals.v1";
   var SAVINGS_KEY = "ledger.savings.v1";
-  var incomeChartColors = ["#a64655", "#ca7984", "#843346", "#dfadb4", "#b0626f", "#ce9099"];
-  var expenseChartColors = ["#28654d", "#719b85", "#194936", "#a6c2b3", "#4e8069", "#8bac9a"];
+  var incomeChartColors = [
+    "var(--income)", "var(--income-chart-light)", "var(--income-chart-deep)",
+    "var(--income-chart-pale)", "var(--income-chart-mid)", "var(--income-chart-soft)"
+  ];
+  var expenseChartColors = [
+    "var(--expense)", "var(--expense-chart-light)", "var(--expense-chart-deep)",
+    "var(--expense-chart-pale)", "var(--expense-chart-mid)", "var(--expense-chart-soft)"
+  ];
   var deleteIcon = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6" /><path d="M14 11v6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>';
 
   var defaultCategories = {
@@ -59,6 +65,7 @@
 
   function init() {
     cacheElements();
+    setupTheme();
     loadState();
     wireEvents();
     setupKeyboardViewport();
@@ -74,6 +81,7 @@
     els.overviewPieDay.value = state.selectedDay;
     els.overviewPieMonth.value = state.selectedMonth;
     els.overviewPieYear.value = state.selectedDay.slice(0, 4);
+    els.overviewEntriesMonth.value = state.selectedMonth;
     els.savingsDate.value = state.selectedDay;
     setupPickerControls();
     renderAll();
@@ -85,6 +93,7 @@
       "appShell",
       "appMain",
       "quickAddBtn",
+      "themeOptions",
       "todayText",
       "overviewStatPickerButton",
       "overviewBalanceLabel",
@@ -116,6 +125,8 @@
       "yearMonthBars",
       "yearMonthHint",
       "entryCount",
+      "overviewEntriesPicker",
+      "overviewEntriesMonth",
       "recentEntries",
       "entryForm",
       "amountInput",
@@ -182,6 +193,32 @@
     for (var i = 0; i < ids.length; i += 1) {
       els[ids[i]] = document.getElementById(ids[i]);
     }
+  }
+
+  function setupTheme() {
+    var root = document.documentElement;
+    var browserColor = document.querySelector('meta[name="theme-color"]');
+    var selected = root.dataset.palette;
+
+    function applyTheme(theme) {
+      root.dataset.palette = theme;
+      browserColor.content = window.getComputedStyle(root).getPropertyValue("--surface").trim();
+    }
+
+    forEachNode(els.themeOptions.querySelectorAll("input"), function (option) {
+      if (option.value === selected) option.checked = true;
+    });
+    applyTheme(els.themeOptions.querySelector("input:checked").value);
+
+    els.themeOptions.addEventListener("change", function (event) {
+      var theme = event.target.value;
+      applyTheme(theme);
+      try {
+        localStorage.setItem("ledger.theme.v1", theme);
+      } catch (error) {
+        // The current view can still use the theme when storage is unavailable.
+      }
+    });
   }
 
   function wireEvents() {
@@ -251,6 +288,7 @@
     bindOverviewPicker(els.overviewPieDay, "date", renderOverviewCharts);
     bindOverviewPicker(els.overviewPieMonth, "month", renderOverviewCharts);
     bindOverviewPicker(els.overviewPieYear, "year", renderOverviewCharts);
+    bindOverviewPicker(els.overviewEntriesMonth, "month", renderOverviewEntries);
     bindOverviewPicker(els.savingsDate, "date", function () {});
 
     els.dailyTotalDate.addEventListener("change", function () {
@@ -1301,10 +1339,19 @@
 
   function renderOverview() {
     els.todayText.textContent = "今天 · " + formatDisplayDate(toDateInputValue(new Date()));
-    els.entryCount.textContent = getLedgerRecordCount() + " 条";
     renderOverviewStats();
     renderOverviewCharts();
-    renderEntries(els.recentEntries, getSortedLedgerItems(getAllLedgerItems()).slice(0, 8));
+    renderOverviewEntries();
+  }
+
+  function renderOverviewEntries() {
+    var month = els.overviewEntriesMonth.value;
+    var entries = getLedgerItemsForMonth(month);
+    var label = formatMonth(month);
+    els.overviewEntriesPicker.textContent = label;
+    els.entryCount.textContent = entries.length + " 条记录";
+    els.entryCount.setAttribute("aria-label", label + "，" + els.entryCount.textContent);
+    renderEntries(els.recentEntries, entries);
   }
 
   function renderOverviewStats() {
@@ -2242,10 +2289,6 @@
   function itemDisplayDate(item) {
     if (item.scope === "monthly") return formatMonth(item.month);
     return formatDisplayDate(item.date);
-  }
-
-  function getLedgerRecordCount() {
-    return state.entries.length + state.dailyTotals.length + state.monthlyTotals.length;
   }
 
   function formatMoney(value) {
